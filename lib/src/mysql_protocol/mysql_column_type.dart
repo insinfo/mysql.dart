@@ -457,7 +457,35 @@ void _requireBinaryBytes(int startOffset, int count, int limit) {
 
   // Zero-padded like the text protocol: an unpadded year (999) failed
   // DateTime.parse, and unpadded microseconds (5000 -> ".5000") read
-  // as half a second.
+  // as half a second. When every field fits its width, as in any date the
+  // server stores, the digits are written straight into the text instead of
+  // a padded String per field; the StringBuffer below handles the rest.
+  if (year <= 9999 &&
+      month <= 99 &&
+      day <= 99 &&
+      hour <= 99 &&
+      minute <= 99 &&
+      second <= 99 &&
+      microSecond <= 999999) {
+    final text = Uint8List(numOfBytes == 11 ? 26 : 19);
+    _writeDigits(text, 0, 4, year);
+    text[4] = 0x2d; // -
+    _writeDigits(text, 5, 2, month);
+    text[7] = 0x2d; // -
+    _writeDigits(text, 8, 2, day);
+    text[10] = 0x20; // space
+    _writeDigits(text, 11, 2, hour);
+    text[13] = 0x3a; // :
+    _writeDigits(text, 14, 2, minute);
+    text[16] = 0x3a; // :
+    _writeDigits(text, 17, 2, second);
+    if (numOfBytes == 11) {
+      text[19] = 0x2e; // .
+      _writeDigits(text, 20, 6, microSecond);
+    }
+    return (String.fromCharCodes(text), 1 + numOfBytes);
+  }
+
   final result = StringBuffer()
     ..write('${year.toString().padLeft(4, '0')}-')
     ..write('${month.toString().padLeft(2, '0')}-')
@@ -471,6 +499,15 @@ void _requireBinaryBytes(int startOffset, int count, int limit) {
   }
 
   return (result.toString(), 1 + numOfBytes);
+}
+
+/// Writes [value] as [width] decimal digits, zero-padded, at [start].
+@pragma('vm:prefer-inline')
+void _writeDigits(Uint8List text, int start, int width, int value) {
+  for (var i = start + width - 1; i >= start; i--) {
+    text[i] = 0x30 + value % 10;
+    value ~/= 10;
+  }
 }
 
 (String, int) _parseBinaryTime(
