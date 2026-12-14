@@ -1,3 +1,8 @@
+## Unreleased
+
+- perf: prepared-statement (binary) DATE, DATETIME and TIMESTAMP values are decoded 6 to 7 times faster (a DATETIME(6) in 62 ns instead of 408 ns, AOT): the digits are written into one buffer instead of a padded `String` per field. The text is unchanged; fields wider than their column, which no server sends, still go through the previous code
+- test: `binary_datetime_test.dart` compares the binary date decoder with the previous algorithm for every length (0, 4, 7, 11 bytes), every year from 0 to 9999, every month and day, random times and out-of-range fields
+
 ## 4.0.1
 
 - fix: `connect()` waited forever when the server answered the handshake with an `AuthSwitchRequest` for an authentication plugin the driver does not support; it now fails with `MySQLClientException` (#15, by Kevin Moore)
